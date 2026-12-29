@@ -1,0 +1,52 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>PackPerfect · 3D packing planner</title>
+<link rel=stylesheet href=style.css>
+<header><div class="wrap row"><strong class=brand><svg viewBox="0 0 40 42" width=37 height=40><path fill="#ed5b24" d="M1 11 20 1 39 11 20 21ZM1 14 18.5 23V42L1 32ZM22 23 39 14V26L31 30V25L28 27V38L22 42Z"/></svg>PackPerfect</strong><div class=flex><button onclick="help.showModal()" data-i=help>How it works</button><button class=dark onclick="print()" data-i=print>Print plan</button></div></div></header>
+<main class=wrap><div class="row heading"><div><h1>Packing planner</h1><p id=subtitle>Plan your box in 3D. All measurements in centimetres.</p></div><button class=border onclick="reset.showModal()" data-i=reset>Reset demo</button></div>
+<div class=workspace>
+<div class=left>
+<section><div class=row><h2>Your box</h2><span class=small>Inside dimensions</span></div><div id=box class=trio></div></section>
+<section class=inventory><div class=row><h2>Items <span id=count></span></h2><button class=add onclick="edit()" data-i=plus>Add item</button></div>
+<button class=accent onclick="openScan()" data-i=camera>Scan items from photo</button>
+<div id=list></div><div class="row bottom"><span>Tap an item to edit</span><button onclick="clearAll.showModal()">Clear all</button></div>
+</section></div>
+<div class=right>
+<section class=preview><div class="row tools"><h2>Box preview</h2><div class=seg><button id=iso onclick="angle(-1)">3D</button><button id=topview onclick="angle(4)">Top</button><button id=front onclick="angle(5)">Front</button></div></div>
+<div class=stage><svg id=view viewBox="0 0 660 410" aria-label="Packing arrangement with numbered items"></svg>
+<div class=rotate><button data-i=left title="Rotate left" aria-label="Rotate left" onclick="turn(-1)"></button><button data-i=right title="Rotate right" aria-label="Rotate right" onclick="turn(1)"></button></div>
+<span id=fit></span></div>
+<div class="row gestures"><span id=hint class=small role=status></span><div class=flex><button class=border id=undo onclick="undoMove()" disabled>Undo</button><button id=moveMode class=border onclick="angle(mode===4?-1:4)">Move items</button></div></div>
+<div class=metrics><div><span>Space used</span><b id=usage></b><div class=track><div id=meter></div></div></div><div><span>Items packed</span><b id=packed></b></div><div><span>Free space</span><b id=free></b></div></div>
+</section>
+<div id=headroom class=small hidden></div>
+<div id=warning hidden></div>
+<section class=steps><div class=row><h2>Packing order</h2><button id=play class=border onclick="togglePlay()" data-i=play>Play steps</button></div><div class="flex control"><button onclick="move(-1)" aria-label="Previous step">‹</button><input type=range id=slide min=0 oninput="stop();draw()"><button onclick="move(1)" aria-label="Next step">›</button></div><div class=small id=instruction aria-live=polite></div><ol id=order></ol></section></div></div>
+<footer class=row><span>Approximate layout · Check actual fit before packing.</span></footer></main>
+<dialog id=editor><form id=editorForm><div class=row><h2 id=editTitle></h2><button type=button onclick="editor.close()" aria-label=Close>✕</button></div>
+<label>Item name<input id=itemName maxlength=35 required pattern=".*\S.*"></label><div class=trio id=itemDims></div>
+<div class=two><label>Quantity<input type=number id=quantity required min=1 max=40></label><label>Padding per side (cm)<input id=padding required type=number min=0 max=100 step=0.1></label></div>
+<p class=small>Padding adds space on all six sides.</p>
+<label class=check><input type=checkbox id=fragile>Fragile / glass · Keep the top clear</label>
+<label class=check><input type=checkbox id=noStack>Do not stack anything on this item</label>
+<label class=check><input type=checkbox id=lock>Do not rotate</label>
+<p class=small>Items always stay upright. Rotation turns the base by 90°.</p>
+<div class="row actions"><button id=remove type=button onclick="removeItem()">Remove</button><button class=dark>Save item</button></div></form></dialog>
+<dialog id=scanner><div class=row><h2>Scan items</h2><button onclick="scanner.close()" aria-label=Close>✕</button></div>
+<p>Lay items apart on a plain contrasting surface. Include a <b>10 × 10 cm paper square</b>. Keep all edges straight and take one photo from directly above.</p>
+<div class="flex actions"><button class=accent data-i=camera onclick="file.click()">Choose photo</button><button class=border onclick="sample()">Try sample</button></div><input type=file id=file hidden accept="image/*">
+<p class=small id=scanNote>Photos stay in your browser. Stacked or touching objects cannot be separated reliably.</p>
+<div id=review hidden><div class="row tune"><label>Contrast threshold<input type=range id=threshold min=12 max=220 value=62></label><button class=border onclick="detect()">Re-scan</button></div>
+<canvas id=photo></canvas><p class=small>Tap the square to mark it as the reference (R). Drag a rectangle to add a missed item. Remove incorrect outlines below.</p>
+<div class=two><label>Reference side (cm)<input id=known type=number min=0.1 max=500 step=0.1 value=10></label><label>Common height (cm)<input id=common type=number min=0.1 max=500 step=0.1 placeholder="If all equal"></label></div>
+<div id=scanRows></div><p class=small>Estimates only. Height and camera angle affect scale. Measure heights separately and verify each dimension. You can add padding and restrictions after import.</p><button class=dark onclick="importScan()">Add measured items</button></div></dialog>
+<dialog id=help><div class=row><h2>How it works</h2><button onclick="help.close()">✕</button></div>
+<p>1. Enter the usable inside dimensions of your box. Clear the examples and add your items manually or from a photo.</p>
+<p>2. For best scan results, use flat rectangular objects. For tall objects, trace their bases onto contrasting paper and scan the cutouts together. Put the reference on the same level. Leave empty space at all four photo corners.</p>
+<p>3. Add extra padding for glass. Mark fragile items to leave the space above them clear. Lock rotation if an item must face a specific direction.</p>
+<p>4. Drag in 3D to turn or tilt the box. Click an item to edit it. Choose Move items to drag pieces in the top view. A green outline means the item can be placed there. Pieces snap to nearby edges and rest on the highest surface below them. Use Undo to reverse a move.</p>
+<p>Changing the box, item dimensions or handling rules automatically repacks the box and clears manual moves.</p>
+<p>5. Play the steps to pack from the bottom up. The planner tries several arrangements and requires a flat support under each item. It may miss a possible fit. Free volume can be split across small gaps.</p>
+<p>Space used includes padding. Irregular objects use rectangular bounds. The planner cannot check strength, weight limits, balance or breakage. Check the physical arrangement yourself.</p>
+<p class=small>Work stays in this tab. Print or save as PDF before leaving.</p></dialog>
+<dialog id=reset><h2>Restore the demo?</h2><p>Your current plan will be replaced with sample items.</p><div class=row><button onclick="reset.close()">Cancel</button><button class=dark onclick="location.reload()">Reset demo</button></div></dialog>
+<dialog id=clearAll><h2>Remove all items?</h2><p>Your box dimensions will stay the same.</p><div class=row><button onclick="clearAll.close()">Cancel</button><button class=dark onclick="items=[];clearAll.close();plan()">Clear items</button></div></dialog>
+<script src=pack.js></script><script src=scan.js></script></html>
